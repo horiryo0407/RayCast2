@@ -26,7 +26,7 @@ struct sData
 
 
 class Stage :
-    public GameObject
+	public GameObject
 {
 public:
 	void SetBlock(BLOCK_TYPE type, int x, int z) { GetT(x, z).type = type; }
@@ -39,13 +39,19 @@ public:
 	void Update() override;
 	void Draw()override;
 	void Release()override;
+	void SaveMap(const std::string& filename);
+	void LoadMap(const std::string& filename);
 	BOOL localProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
 	//操作パネル用プロシージャ
 	BOOL manuProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
+
+	
 private:
 	sData sTable[ZSIZE][XSIZE];
 	int hModel[MODEL_NUM];
 	int mode_; //０：上げる　１：下げる　２：種類変更
 	int select_; //ボックスの種類
+	
+
 };
 

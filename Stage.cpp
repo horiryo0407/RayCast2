@@ -1,8 +1,14 @@
 #include "Stage.h"
 #include <string>
 #include <vector>
+#include <windows.h>
+#include <DirectXMath.h>
 #include "Engine//Model.h"
 #include "resource.h"
+
+using namespace DirectX;
+XMMATRIX viewMatrix;
+XMMATRIX projMatrix;
 
 Stage::Stage(GameObject* parent)
 	:GameObject(parent, "Stage")
@@ -37,27 +43,73 @@ void Stage::Initialize()
 	}
 }
 
+
+
+
 void Stage::Update()
-{
+{ // マウス左クリック検出 
+	static bool prevLButton = false; bool currLButton = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+	if (currLButton && !prevLButton)
+	{ // クリックした瞬間のみ反応
+		// マウス座標取得
+		POINT pt;
+		GetCursorPos(&pt);
+		ScreenToClient(GetActiveWindow(), &pt); // ウィンドウ座標に変換
+
+		// 画面サイズとマップサイズからグリッド座標へ変換
+		// 例: 画面全体にマップを敷き詰める場合
+		RECT rc;
+		GetClientRect(GetActiveWindow(), &rc);
+		int width = rc.right - rc.left;
+		int height = rc.bottom - rc.top;
+
+		int i = pt.x * XSIZE / width;
+		int j = pt.y * ZSIZE / height;
+
+		// 範囲チェック
+		if (i >= 0 && i < XSIZE && j >= 0 && j < ZSIZE) {
+			if (mode_ == 0) { // 積み上げ
+				SetBlockHeight(i, j, GetT(i, j).height + 1);
+			}
+			else if (mode_ == 1) { // 掘り下げ
+				if (GetT(i, j).height > 1)
+					SetBlockHeight(i, j, GetT(i, j).height - 1);
+			}
+			else if (mode_ == 2) { // 種類変更
+				SetBlock((BLOCK_TYPE)select_, i, j);
+			}
+		}
+	}
+	prevLButton = currLButton;
+
+	// キーボード入力でセーブ/ロード
+	if (GetAsyncKeyState('S') & 0x8000) {
+		SaveMap("mapdata.txt");
+		Sleep(200); // 連続入力防止
+	}
+	if (GetAsyncKeyState('L') & 0x8000) {
+		LoadMap("mapdata.txt");
+		Sleep(200);
+	}
 }
 
 void Stage::Draw()
 {
-	//for (int j = 0;j < ZSIZE;j++) {
-	//	for (int i = 0;i < XSIZE;i++)
-	//	{
-	//		for (int k = 0; k < (int)(GetT(i, j).height); k++) {
-	//			int type = (int)(GetT(i, j).type);
-	//			Transform t;
-	//			t.position_.x = i - 15/2.0;
-	//			t.position_.z = j;
-	//			t.position_.y = k -15;
-	//			t.scale_ = { 0.95, 0.95, 0.95 };
-	//			Model::SetTransform(hModel[type], t);
-	//			Model::Draw(hModel[type]);
-	//		}
-	//	}
-	//}
+	for (int j = 0;j < ZSIZE;j++) {
+		for (int i = 0;i < XSIZE;i++)
+		{
+			for (int k = 0; k < (int)(GetT(i, j).height); k++) {
+				int type = (int)(GetT(i, j).type);
+				Transform t;
+				t.position_.x = i - 15/2.0;
+				t.position_.z = j;
+				t.position_.y = k -15;
+				t.scale_ = { 0.95, 0.95, 0.95 };
+				Model::SetTransform(hModel[type], t);
+				Model::Draw(hModel[type]);
+			}
+		}
+	}
 
 	Transform t;
 	t.position_.x = 5;
@@ -102,6 +154,37 @@ BOOL Stage::localProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) {
 		break;
 	}
 	return FALSE;
+}
+
+void Stage::SaveMap(const std::string& filename)
+{
+	FILE* fp = nullptr;
+	fopen_s(&fp, filename.c_str(), "w");
+	if (!fp) return;
+	for (int j = 0; j < ZSIZE; ++j) {
+		for (int i = 0; i < XSIZE; ++i) {
+			auto t = GetT(i, j);
+			fprintf(fp, "%d %d ", (int)t.type, (int)t.height);
+		}
+		fprintf(fp, "\n");
+	}
+	fclose(fp);
+}
+
+void Stage::LoadMap(const std::string& filename)
+{
+	FILE* fp = nullptr;
+	fopen_s(&fp, filename.c_str(), "r");
+	if (!fp) return;
+	for (int j = 0; j < ZSIZE; ++j) {
+		for (int i = 0; i < XSIZE; ++i) {
+			int type, height;
+			fscanf_s(fp, "%d %d", &type, &height);
+			SetBlock((BLOCK_TYPE)type, i, j);
+			SetBlockHeight(i, j, height);
+		}
+	}
+	fclose(fp);
 }
 
 BOOL Stage::manuProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
